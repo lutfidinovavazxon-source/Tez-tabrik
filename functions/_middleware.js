@@ -17,9 +17,37 @@ export async function onRequest(context) {
 
   if (encoded && /^[A-Za-z0-9_-]{1,3000}$/.test(encoded)) {
     try {
-      let b64 = encoded.replace(/-/g, '+').replace(/_/g, '/');
+      // The browser uses a leading "d" for deflate-compressed card payloads.
+      // Decode both compressed and legacy uncompressed links for Telegram previews.
+      const compressed = encoded.startsWith('d');
+      let b64 = (compressed ? encoded.slice(1) : encoded).replace(/-/g, '+').replace(/_/g, '/');
       b64 += '='.repeat((4 - b64.length % 4) % 4);
-      const bytes = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+      const raw = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+      let bytes = raw;
+      if (compressed) {
+        if (typeof DecompressionStream !== 'function') throw new Error('Deflate decoding unavailable');
+        const stream = new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate'));
+        const reader = stream.getReader();
+        const chunks = [];
+        let total = 0;
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          total += value.byteLength;
+          // Card JSON is tiny; cap decompressed data to avoid oversized payloads.
+          if (total > 16384) {
+            await reader.cancel();
+            throw new Error('Card payload too large');
+          }
+          chunks.push(value);
+        }
+        bytes = new Uint8Array(total);
+        let offset = 0;
+        for (const chunk of chunks) {
+          bytes.set(chunk, offset);
+          offset += chunk.byteLength;
+        }
+      }
       const card = JSON.parse(new TextDecoder().decode(bytes));
       if (card && card.v === 1 && Number.isInteger(card.t) && card.t >= 0 && card.t <= 2) {
         const names = {
