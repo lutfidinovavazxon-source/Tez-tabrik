@@ -3,16 +3,22 @@ function esc(value) {
   return String(value).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
-function getCardMeta(url) {
+async function getCardMeta(url) {
   let title = "Tez Tabrik — sizga maxsus tabrik bor!";
   let description = "Chiroyli tabrikni oching yoki o‘zingiz ham yarating.";
   const encoded = url.searchParams.get("card");
-  if (!encoded || !/^[A-Za-z0-9_-]{1,3000}$/.test(encoded)) return { title, description };
+  if (!encoded || !/^[z]?[A-Za-z0-9_-]{1,3000}$/.test(encoded)) return { title, description };
 
   try {
-    let b64 = encoded.replace(/-/g, "+").replace(/_/g, "/");
+    const zipped = encoded.startsWith("z");
+    let b64 = (zipped ? encoded.slice(1) : encoded).replace(/-/g, "+").replace(/_/g, "/");
     b64 += "=".repeat((4 - b64.length % 4) % 4);
-    const bytes = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+    const raw = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+    let bytes = raw;
+    if (zipped) {
+      const stream = new Blob([raw]).stream().pipeThrough(new DecompressionStream("gzip"));
+      bytes = new Uint8Array(await new Response(stream).arrayBuffer());
+    }
     const card = JSON.parse(new TextDecoder().decode(bytes));
     if (!card || card.v !== 1 || !Number.isInteger(card.t) || card.t < 0 || card.t > 2) return { title, description };
 
