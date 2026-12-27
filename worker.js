@@ -69,7 +69,7 @@ export default {
     if (request.method !== "GET") return response;
 
     const url = new URL(request.url);
-    const { title, description } = getCardMeta(url);
+    const { title, description } = await getCardMeta(url);
     const imageUrl = new URL("/og-card.png", url.origin).href;
     const html = await response.text();
     const updated = html
