@@ -79,7 +79,7 @@ export default {
       .replace(/<meta name="twitter:title" content="[^"]*">/, `<meta name="twitter:title" content="${esc(title)}">`)
       .replace(/<meta name="twitter:description" content="[^"]*">/, `<meta name="twitter:description" content="${esc(description)}">`)
       .replace(/<meta name="twitter:image" content="[^"]*">/, `<meta name="twitter:image" content="${esc(imageUrl)}">`)
-      .replace(/<title>[^<]*<\\/title>/, `<title>${esc(title)}</title>`);
+      .replace(/<title>[^<]*<[/]title>/, `<title>${esc(title)}</title>`);
 
     const headers = new Headers(response.headers);
     headers.delete("content-length");
