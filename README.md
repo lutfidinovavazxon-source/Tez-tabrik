@@ -34,8 +34,19 @@ The Pages middleware reads the `card` query parameter and changes Open Graph tit
 
 The frontend already detects `window.Telegram.WebApp`, calls `ready()` and `expand()`, and uses Telegram haptic feedback when available. A working bot launch URL still requires the real bot details.
 
-## Analytics
-A Google Analytics 4 property and Measurement ID are not yet available. In `index.html`, set `GA_ID` to the real `G-XXXXXXXXXX` ID to enable the base GA4 tag. Add event tracking only after the property is created and the privacy notice is published.
+## Analytics and event tracking
+
+A Google Analytics 4 property and Measurement ID are not yet available. In `index.html`, set `GA_ID` to the real `G-XXXXXXXXXX` ID to enable GA4. Keep it empty until the real ID is available; the event helper then stays inactive and no Analytics requests are sent.
+
+Implemented event hooks (event names and parameters avoid names, greeting text, or other personal content):
+- `greeting_type_selected` — New Year / birthday / Friday theme selection, `greeting_type`, `language`
+- `share` — Telegram, copy-link, or image sharing, `method`, `content_type`, `item_id`
+- `image_download` — PNG download, `greeting_type`
+- `gif_created` — GIF creation, `bytes`
+- `language_changed` — manual language switch, `language`
+- `card_opened` — recipient opens the greeting, `greeting_type`, `language`
+
+After creating a GA4 property and web stream, set the Measurement ID, publish the updated privacy policy, deploy, and verify events in GA4 Realtime / DebugView. Google recommends its standardized `share` event for sharing behavior; custom event parameters can be reviewed in GA4 and registered as custom dimensions when needed. See https://support.google.com/analytics/answer/9267735 and https://developers.google.com/analytics/devguides/collection/ga4/event-parameters.
 
 ## Important limitations
 - Card contents are encoded, not encrypted. Anyone who receives the link can decode its content. Do not put sensitive information in greeting text.
