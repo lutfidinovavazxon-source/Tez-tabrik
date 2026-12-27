@@ -10,6 +10,7 @@
 - Cloudflare Pages middleware that personalizes Open Graph / Telegram preview title and description
 - Telegram Web App SDK detection and safe initialization
 - Telegram share flow, PNG export, clipboard fallback
+- Animated greeting GIF generation in the visitor's browser; GIF encoder and worker are served locally, so GIFs are not stored on the server
 
 ## Deploy to Cloudflare Pages
 1. Upload this folder to a GitHub repository (keep `functions/` at the repository root).
@@ -18,6 +19,9 @@
 4. Framework preset: None. Build command: leave empty. Build output directory: `.`
 5. Deploy. Cloudflare Pages Functions are deployed automatically from `functions/`.
 6. Test the `*.pages.dev` URL, including a shared URL with `?card=...`.
+
+## Animated GIFs
+The visitor can create and share an animated GIF directly in the browser. Frames are rendered locally at a reduced resolution to limit memory use; no greeting GIF is uploaded or stored by the Worker. The GIF encoder is gif.js 0.2.0 (MIT); see `GIF-LICENSE.txt`.
 
 ## Telegram preview
 The Pages middleware reads the `card` query parameter and changes Open Graph title/description for Telegram's crawler. Telegram caches previews; use a fresh card URL when testing changes. The preview image is currently the shared `/og-card.png` brand image. Built-in greeting templates are localized for the recipient; custom-written messages remain in the sender’s original language. Interface labels follow the recipient’s language.
