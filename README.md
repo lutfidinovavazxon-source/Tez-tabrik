@@ -52,3 +52,23 @@ After creating a GA4 property and web stream, set the Measurement ID, publish th
 - Card contents are encoded, not encrypted. Anyone who receives the link can decode its content. Do not put sensitive information in greeting text.
 - Cloudflare middleware provides personalized title and description. The social preview image is currently a generic brand image; dynamic per-card image rendering can be added as a later enhancement.
 - No server-side database, user accounts, bot token, or AdSense code is included.
+
+
+## Release verification checklist (2026-12-29)
+
+Repository-side static checks were performed against the current main-branch files:
+- Responsive layout includes viewport configuration, a mobile breakpoint, and reduced-motion handling.
+- The browser encoder and decoder use the same deflate format and the d prefix for compressed card links; the Pages middleware recognizes compressed and legacy uncompressed payloads.
+- The GIF action uses the local /gif.worker.js asset; both gif.js and the worker file exist in the repository.
+- The PNG download action should emit one image_download analytics event (a duplicate call was removed in commit ee74baa).
+- Privacy, About, Terms, and Contact pages are present.
+
+This is a source-code audit, not a live deployment, mobile-device, or Telegram crawler test. To confirm deployment: open Cloudflare Dashboard → Workers & Pages → the deployed project → Settings → Builds (if Git integration is enabled), then check the latest build status and commit. Cloudflare documents Git push-triggered builds and deployment status at https://developers.cloudflare.com/workers/ci-cd/builds/ and https://developers.cloudflare.com/workers/ci-cd/builds/git-integration/github-integration/.
+
+Live release smoke tests still required:
+1. Open the production URL on Android and switch between all three greeting types and ten UI languages.
+2. Create a card with a recipient name and custom text, copy its link, open it in a private/incognito browser, and verify the incoming-card cover and final card content.
+3. Paste a fresh card URL into a Telegram chat draft and verify its title/description preview. Telegram may cache previews; test with a newly generated URL.
+4. Generate a GIF, verify it downloads/opens, and try Android's share sheet / Telegram share.
+5. In Cloudflare build logs, confirm the middleware was included and the latest commit deployed.
+6. When a real GA4 Measurement ID is available, enable it, deploy, and verify the listed events in GA4 Realtime or DebugView. GA4 remains disabled until then.
