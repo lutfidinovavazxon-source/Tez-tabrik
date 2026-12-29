@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://tez-tabrik.lutfidinovavazxon.workers.dev/sitemap.xml
