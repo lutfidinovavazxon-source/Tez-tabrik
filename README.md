@@ -72,3 +72,7 @@ Live release smoke tests still required:
 4. Generate a GIF, verify it downloads/opens, and try Android's share sheet / Telegram share.
 5. In Cloudflare build logs, confirm the middleware was included and the latest commit deployed.
 6. When a real GA4 Measurement ID is available, enable it, deploy, and verify the listed events in GA4 Realtime or DebugView. GA4 remains disabled until then.
+
+
+## Cloudflare Pages deploy fix (2026-12-30)
+This repo must be deployed as Cloudflare Pages, not as a standalone Worker. In Cloudflare Dashboard → Workers & Pages → Pages → Connect to Git, choose `lutfidinovavazxon-source/Tez-tabrik`, production branch `main`, Framework preset `None`, repository root, Build command `exit 0`, and Build output directory `.`. Then Save and Deploy. Open the generated `*.pages.dev` URL; `workers.dev` is not the Pages URL. Confirm Deployments status is Success and `index.html` is at the output root. If Git integration fails, inspect the deployment Build log and ensure the Cloudflare Workers & Pages GitHub App is installed/authorized for this repo. This README change alone does not deploy to Cloudflare; live deployment requires access to the Cloudflare account.
