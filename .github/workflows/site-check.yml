@@ -1,0 +1,73 @@
+name: Tez Tabrik static-site checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  site-check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Check required site files, local links, and sitemap
+        run: |
+          python3 - <<'PY'
+          from html.parser import HTMLParser
+          from pathlib import Path
+          from urllib.parse import urlparse
+          import re
+          import xml.etree.ElementTree as ET
+
+          root = Path(".")
+          required = [
+              "index.html", "about.html", "privacy.html", "terms.html",
+              "contact.html", "robots.txt", "sitemap.xml", "og-card.png",
+              "gif.js", "gif.worker.js", "functions/_middleware.js"
+          ]
+          missing = [p for p in required if not (root / p).is_file()]
+          if missing:
+              raise SystemExit("Missing required files: " + ", ".join(missing))
+
+          class LocalRefs(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.refs = []
+              def handle_starttag(self, tag, attrs):
+                  attrs = dict(attrs)
+                  for key in ("href", "src"):
+                      value = attrs.get(key, "")
+                      if value and not value.startswith(("#", "data:", "mailto:", "tel:")):
+                          self.refs.append(value)
+
+          parser = LocalRefs()
+          parser.feed((root / "index.html").read_text(encoding="utf-8"))
+          errors = []
+          for ref in parser.refs:
+              parsed = urlparse(ref)
+              if parsed.scheme or parsed.netloc:
+                  continue
+              target = parsed.path.lstrip("/")
+              if target and not (root / target).is_file():
+                  errors.append(ref)
+          if errors:
+              raise SystemExit("Broken local index references: " + ", ".join(sorted(set(errors))))
+
+          sitemap = ET.parse(root / "sitemap.xml").getroot()
+          ns = {"sm": "http://www.sitemaps.org/schemas/sitemap/0.9"}
+          urls = [e.text for e in sitemap.findall(".//sm:loc", ns) if e.text]
+          if not urls or any(not u.startswith("https://") for u in urls):
+              raise SystemExit("Sitemap must contain absolute HTTPS URLs")
+          robots = (root / "robots.txt").read_text(encoding="utf-8")
+          sitemap_lines = [line.split(":", 1)[1].strip() for line in robots.splitlines()
+                           if line.lower().startswith("sitemap:")]
+          if not sitemap_lines or sitemap_lines[0] != "https://tez-tabrik.lutfidinovavazxon.workers.dev/sitemap.xml":
+              raise SystemExit("robots.txt Sitemap directive must match current sitemap URL")
+          if not re.search(r"<title>[^<]+</title>", (root / "index.html").read_text(encoding="utf-8"), re.I):
+              raise SystemExit("index.html is missing a title")
+          print(f"OK: {len(required)} required files, {len(parser.refs)} local/external references parsed, {len(urls)} sitemap URLs.")
+          PY
+      - name: Check Cloudflare Pages middleware syntax
+        run: node --input-type=module --check < functions/_middleware.js
