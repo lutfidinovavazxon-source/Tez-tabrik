@@ -1,0 +1,51 @@
+name: Tez Tabrik live-site monitor
+
+on:
+  schedule:
+    - cron: "15 4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  monitor:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check production homepage, robots and sitemap
+        id: health
+        shell: bash
+        run: |
+          set -u
+          BASE_URL="https://tez-tabrik.lutfidinovavazxon.workers.dev"
+          FAILED=0
+          for path in "/" "/robots.txt" "/sitemap.xml"; do
+            code="$(curl --location --silent --show-error --output /tmp/response --write-out '%{http_code}' --max-time 25 --retry 2 --retry-delay 3 "$BASE_URL$path" 2>/tmp/curl-error || true)"
+            if [ "$code" != "200" ]; then
+              echo "::error title=Live site check failed::$path returned HTTP ${code:-no response}"
+              cat /tmp/curl-error || true
+              FAILED=1
+            elif [ "$path" = "/" ] && ! grep -qi '<title' /tmp/response; then
+              echo "::error title=Homepage content invalid::Homepage returned 200 but no HTML title was found"
+              FAILED=1
+            elif [ "$path" = "/sitemap.xml" ] && ! grep -q '<urlset' /tmp/response; then
+              echo "::error title=Sitemap invalid::Sitemap response did not contain urlset"
+              FAILED=1
+            fi
+          done
+          echo "failed=$FAILED" >> "$GITHUB_OUTPUT"
+          exit "$FAILED"
+      - name: Open one tracking issue when the site is unhealthy
+        if: failure() && steps.health.outcome == 'failure'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          title="Automated live-site health check failed"
+          existing="$(gh issue list --repo "$REPOSITORY" --state open --search "\"$title\" in:title" --json number --jq '.[0].number // empty')"
+          if [ -z "$existing" ]; then
+            gh issue create --repo "$REPOSITORY" --title "$title" --body "The scheduled live-site monitor detected a failed homepage, robots.txt or sitemap.xml check. Review the failed workflow run and restore the production endpoint. Checked URL: https://tez-tabrik.lutfidinovavazxon.workers.dev/"
+          else
+            echo "An open tracking issue already exists: #$existing"
+          fi
