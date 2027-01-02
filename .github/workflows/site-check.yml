@@ -25,7 +25,7 @@ jobs:
           required = [
               "index.html", "about.html", "privacy.html", "terms.html",
               "contact.html", "robots.txt", "sitemap.xml", "og-card.png",
-              "gif.js", "gif.worker.js", "functions/_middleware.js"
+              "gif.js", "gif.worker.js", "analytics-config.js", "functions/_middleware.js"
           ]
           missing = [p for p in required if not (root / p).is_file()]
           if missing:
@@ -65,8 +65,14 @@ jobs:
                            if line.lower().startswith("sitemap:")]
           if not sitemap_lines or sitemap_lines[0] != "https://tez-tabrik.lutfidinovavazxon.workers.dev/sitemap.xml":
               raise SystemExit("robots.txt Sitemap directive must match current sitemap URL")
-          if not re.search(r"<title>[^<]+</title>", (root / "index.html").read_text(encoding="utf-8"), re.I):
+          index_html = (root / "index.html").read_text(encoding="utf-8")
+          analytics_config = (root / "analytics-config.js").read_text(encoding="utf-8")
+          if not re.search(r"<title>[^<]+</title>", index_html, re.I):
               raise SystemExit("index.html is missing a title")
+          if "/analytics-config.js" not in index_html or "window.TEZ_TABRIK_GA_ID" not in index_html:
+              raise SystemExit("index.html is not loading the centralized GA4 configuration")
+          if "window.TEZ_TABRIK_GA_ID" not in analytics_config or "greeting_link_created" not in index_html:
+              raise SystemExit("GA4 config or greeting link event hook is missing")
           print(f"OK: {len(required)} required files, {len(parser.refs)} local/external references parsed, {len(urls)} sitemap URLs.")
           PY
       - name: Check Cloudflare Pages middleware syntax
